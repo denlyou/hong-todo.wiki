@@ -105,3 +105,98 @@ use Illuminate\Support\Facades\Schema;
   </script>
 @endsection
 ```
+
+### 데이터 처리
+- due_date컬럼에 저장되도록 모델 수정
+  - `ProjectROOT`/app/Task.php 파일 수정
+    - $fillable 변수에 due_date 컬럼 추가
+```php
+    protected $fillable = [
+      'name',
+      'due_date' // 완료일
+    ];
+```
+- due_date컬럼에 만료일 저장되도록 컨트롤러 수정
+  - `ProjectROOT`/app/Http/Controllers/TaskController.php 파일 수정
+    - store 메소드에 저장하도록 추가
+```php
+    public function store(StoreTaskRequest $request) {
+        $request->user()->tasks()->create([
+            'name' => $request->name,
+            'due_date' => $request->due_date // 완료일 추가
+        ]);
+
+        return redirect('/tasks');
+    }
+```
+
+- D-day 구하는 메소드 추가
+  - `ProjectROOT`/app/Task.php 파일 수정
+    - getDdays($now) 메소드 추가
+```php
+    /* D-Day 구하기 */
+    public function getDdays( $now )
+    {
+        date_default_timezone_set('Asia/Seoul'); // 한국시간 문제
+        // return ;
+        $result = "UNLIMIT";
+        if ( isset($this->due_date) ) {
+          $now_date = date('Y-m-d', $now);
+          $due_date = substr($this->due_date, 0,10);
+          if ( $now_date == $due_date ) return "D-Day";
+          $_days = (strtotime($due_date.' 00:00:00')-strtotime($now_date.' 00:00:00')) / 86400 ; // 24*60*60
+          if ($_days < 0) { // 지났으면 D+
+            $result = "D-".abs($_days);
+          }else{ //
+            $result = "D+".abs($_days);
+          }
+        }
+        return $result;
+    }
+```
+
+- 현재 시간은 한번만 구해서 전달하도록 컨트롤러 수정 
+  - `ProjectROOT`/app/Http/Controllers/TaskController.php 파일 수정
+    - index() 메소드 수정
+```php
+    public function index(Request $request) {
+        $task = null;
+
+        return view('tasks.index', [
+            'tasks' => $this->tasks->forUser($request->user()),
+            'task' => $task,
+            'now' => time() // 현재시간
+        ]);
+    }
+```
+
+### 날짜 표시
+- bootstrap 라벨 컴포넌트 사용하여 dday 표시 + 툴팀 컴포넌트 사용하여 만료시간 표시
+  - `ProjectROOT`/resources/views/tasks/index.blade.php
+```html
+<!-- 등록시간과 제목 사이에 추가 -->
+
+  <!-- D-Day 라벨 표시 -->
+  <td class="table-text">
+    <div>
+      <span>{{ $task->getFormattedDate($task) }}</span>
+      <span class="label label-default" data-toggle="tooltip" data-placement="top" title="{{ $task->due_date }}">{{ $task->getDdays($now) }}</span>
+      {{ $task->name }}
+    </div>
+  </td>
+
+```
+
+- 툴팁 동작하도록 스크립트 추가
+  - `ProjectROOT`/resources/views/tasks/index.blade.php
+```html
+@section('append_scripts')
+  <script type="text/javascript">
+  $( document ).ready(function() { // console.log('document-ready!');
+    $('[data-toggle="tooltip"]').tooltip(); // 툴팁 작동 (bootstrap)
+    $('#due-date').datetimepicker({format: 'YYYY-MM-DD HH:mm:ss'}); // 데이터 피커 작동
+  });
+  </script>
+@endsection
+```
+
