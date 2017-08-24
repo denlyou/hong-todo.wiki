@@ -145,11 +145,7 @@ use Illuminate\Support\Facades\Schema;
           $due_date = substr($this->due_date, 0,10);
           if ( $now_date == $due_date ) return "D-Day";
           $_days = (strtotime($due_date.' 00:00:00')-strtotime($now_date.' 00:00:00')) / 86400 ; // 24*60*60
-          if ($_days < 0) { // 지났으면 D+
-            $result = "D-".abs($_days);
-          }else{ //
-            $result = "D+".abs($_days);
-          }
+          $result = 'D'.( ($_days < 0)?'+':'-' ).abs($_days);
         }
         return $result;
     }
